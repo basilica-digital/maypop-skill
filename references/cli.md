@@ -18,7 +18,7 @@ maypop profile --help
 maypop data --help
 ```
 
-The public workflow consists of `auth`, `init`, `publish`, `migrate`, `info`, `app apply`, `status`, `ai`, `mcp`, `profile`, and `data`. Do not teach hidden or maintainer-only commands as normal app workflows.
+The public workflow consists of `auth`, `init`, `publish`, `migrate`, `info`, `app apply`, `status`, `ai`, `mcp`, `profile`, `data`, and `reference`. Do not teach hidden or maintainer-only commands as normal app workflows.
 
 ## Install the CLI
 
@@ -29,55 +29,9 @@ command -v maypop
 maypop --version
 ```
 
-For most users, install a prebuilt archive from the [latest GitHub release](https://github.com/basilica-digital/maypop-cli/releases/latest). The current release pipeline publishes these targets:
-
-| System | Release target | Archive |
-| --- | --- | --- |
-| macOS on Apple silicon | `aarch64-apple-darwin` | `.tar.gz` |
-| macOS on Intel | `x86_64-apple-darwin` | `.tar.gz` |
-| Linux on x86-64 | `x86_64-unknown-linux-gnu` | `.tar.gz` |
-| Windows on x86-64 | `x86_64-pc-windows-msvc` | `.zip` |
-
-Release files follow the pattern `maypop-<tag>-<target>.<archive>`, where a tag looks like `v0.1.0`. Download both the archive and its adjacent `.sha256` file. Do not claim support for an unlisted operating system or architecture; use a source build when the target has a working Rust toolchain.
-
-Verify the archive before extracting it. Use the downloaded filename in place of `<archive>`:
-
-```sh
-# macOS
-shasum -a 256 -c <archive>.sha256
-
-# Linux
-sha256sum -c <archive>.sha256
-```
-
-On Windows PowerShell, calculate the archive hash and compare it with the first value in the downloaded `.sha256` file:
-
-```powershell
-Get-FileHash .\maypop-<tag>-x86_64-pc-windows-msvc.zip -Algorithm SHA256
-Get-Content .\maypop-<tag>-x86_64-pc-windows-msvc.zip.sha256
-```
-
-Extract the verified archive:
-
-```sh
-tar -xzf maypop-<tag>-<target>.tar.gz
-```
-
-On Windows, use `Expand-Archive` for the `.zip`. Move `maypop` or `maypop.exe` into a directory on the user's `PATH`, then verify the result:
-
-```sh
-maypop --version
-```
+Follow the install steps in the [CLI README](https://github.com/basilica-digital/maypop-cli#install): it lists the platforms each release ships a prebuilt archive for, and the archive must be verified against its `.sha256` file before extracting. Do not claim support for a platform it does not list.
 
 Installing or replacing an executable changes the user's machine. Explain the chosen destination and obtain authorization before downloading files or moving a binary, especially when the destination needs elevated privileges. Do not disable platform security checks or invent an installer, npm package, Homebrew formula, or Windows package that the project does not publish.
-
-Users who already have Rust and Cargo can build a released version from source:
-
-```sh
-cargo install --locked --git https://github.com/basilica-digital/maypop-cli --tag vX.Y.Z
-```
-
-Replace `vX.Y.Z` with the desired release tag. Omitting `--tag` installs the current `main` branch instead of an immutable release, so do that only when the user explicitly wants unreleased changes.
 
 Installation does not authenticate the CLI, but the machine may already have a valid saved profile. After installation, run `maypop status`; continue with `maypop auth` only when the selected profile is not authenticated.
 
@@ -151,11 +105,7 @@ Use `maypop ai` as a fallback when the coding harness has no native generator
 for the required media type. It uses the account from the selected authenticated profile and
 does not require an initialized app or create an app SDK session.
 
-Each command is a paid remote generation and writes a local file. A user asking
-to generate the asset authorizes one matching call; otherwise explain the cost
-and obtain authorization before running it. Never put a paid generation in a
-loop, never auto-retry a failed or uncertain request, and never add `--force`
-unless replacing that exact file was requested.
+Only pass `--force` when the user requested replacing that exact file.
 
 Generate a PNG image:
 
@@ -288,7 +238,7 @@ Initialization does not publish a version. Commit the files normally before publ
 
 ## Understand `maypop.toml`
 
-The configuration has two independent concerns:
+The configuration can describe app metadata, the build, and products.
 
 ```toml
 [app]
@@ -307,11 +257,22 @@ framework = "vite"
 
 ### `[app]`: remote app metadata
 
+List the languages people can use throughout the app in `languages` as
+two-letter codes. Set `language_neutral = true` only
+when no reading is required. Apply these fields with `maypop app apply`.
+
+For example, use `languages = ["en", "pt"]`.
+Initialize multilingual apps with `maypop.language`, fall back to a supported
+translation, and repeat on `maypop.on("languagechange", render)`. Set the
+document language to the translation actually shown.
+
+
 - `name`: use the agreed brand name, or a few concrete words in sentence case; do not silently invent a brand.
 - `description`: aim for one concise sentence of roughly 140 characters covering what the app does and its clearest value or audience.
 - `visibility`: `private`, `unlisted`, or `public`.
 - `content_rating`: `mature` for apps containing sexual content, graphic violence, gambling, drugs, or alcohol; `general` otherwise. Set it before publishing.
 - `link_access`: `request`, `view`, or `use`; the backend validates it together with visibility.
+- `remix_only`: For a personal or single-group app without per-user data isolation, set `remix_only = true` under `[app]` in `maypop.toml` with remixing enabled. Examples include expense splitters, family albums, trip planners, RSVPs, and habit or budget trackers. Guests can still read shared data, so keep private information out of public demos. Apply the declaration with `maypop app apply` after approval. When `maypop.session.isPreview` is true, guest KV edits and Drive uploads disappear on reload.
 - `allow_remixing`: whether others may create a new app derived from this one.
 - `tags`: use at most one current store category id: `education`, `social`, `productivity`, `games`, `entertainment`, `design`, `music`, `family`, `travel`, `sports`, or `fitness`. Maypop reads the first tag as the category, so do not add invented or SEO-style tags.
 - `thumbnail`: repository-relative image path; it must remain inside the repository. Use a full-bleed 4:3 cover, preferably a 2048x1536 source or a 1200x900 optimized asset. When an image-generation skill is available, prefer purpose-made cover art over a placeholder, icon, or UI screenshot; see the thumbnail guidance in `SKILL.md`.
@@ -354,6 +315,32 @@ Next.js must use `output: "export"`; a `.next` server build is not publishable. 
 
 Package-manager detection uses `packageManager` in `package.json` first, then lockfiles, and otherwise falls back to npm. Override the build fields only when the adapter defaults do not match the project.
 
+## Server functions
+
+Read [functions.md](functions.md) before writing one. Use
+`maypop functions --help` for the installed commands. In the project root,
+run `maypop dev` to build functions and launch the dev script. After editing a
+handler, rebuild before testing against the local sandbox.
+
+```sh
+maypop functions build
+maypop functions invoke score --local --port 5173 --input '{"points":3}'
+```
+
+For a release, `maypop publish` activates the declared set with the new app
+version. Omitting the section preserves live functions. An empty `[functions]`
+clears them. Only use `maypop functions deploy` when the user
+wants an immediate replacement independent of the app release; inside Maypop
+Studio, let Studio publish instead.
+
+```sh
+maypop functions list
+maypop functions status <execution-id>
+maypop functions logs
+maypop functions logs score
+maypop functions stats --function score --days 7
+```
+
 ## Publish a version
 
 ```sh
@@ -372,6 +359,46 @@ Publication operates on the exact committed Git `HEAD`. It:
 7. Records the source commit and bundle as the next immutable app version.
 
 Do not commit, stash, change remotes, or publish merely to get past a failed precondition without the user's approval. Fix the underlying build or configuration, then retry. Publishing sends the content rating; applying the other `[app]` metadata remains a separate operation.
+
+## Sell products
+
+Where selling is available, the app owner needs an active Pro plan and a
+ready payout account in Maypop Settings → Payouts before putting products on sale.
+
+Declare one entry per product in `maypop.toml`:
+
+```toml
+[[products]]
+sku = "recipe-club"
+name = "Recipe Club"
+kind = "monthly"
+price = 499
+tier = { group = "membership", rank = 1 }
+```
+
+Use a stable SKU, a name, `kind = "one_time"` or `"monthly"`, and an integer
+price in US cents. The optional `tier` needs both `group` and `rank` and applies
+to monthly products only. Use a new SKU to change the payment kind.
+
+Commit the declarations and run `maypop publish` to propose catalog changes.
+After the first publish with declarations, omitting a SKU proposes archiving
+it. Removing the declarations or setting `products = []` proposes archiving
+the full active catalog. Changes take effect after approval.
+
+```sh
+maypop products list
+maypop products proposals
+maypop products approve <id>
+maypop products reject <id>
+```
+
+Run these commands from the app repository or pass `--app <app-id>`. Use
+`maypop products --help` for options. Review each proposal and get the
+owner's approval before approving it.
+
+To manage the catalog directly, use `maypop products create` with a SKU.
+Use `maypop products update`, `maypop products archive`, or
+`maypop products restore` with an ID from the catalog.
 
 ## Profiles are optional
 
@@ -414,6 +441,8 @@ Other one-process overrides are:
 - `--token` or `MAYPOP_TOKEN` for an access token.
 - `MAYPOP_CONFIG_DIR` for the credentials directory.
 
+A token override is sent only to the default API, an API with a signed-in profile, or one passed as `--url` on the command line. `MAYPOP_URL` alone does not count, so with `MAYPOP_TOKEN` and any other server, pass `--url` too.
+
 Do not print, commit, or place access tokens in `maypop.toml` or Git remotes. The repository credential helper reads the saved profile; the token is not embedded in `.git/config`.
 
 ## Diagnose before changing state
@@ -428,7 +457,7 @@ git status --short
 git remote -v
 ```
 
-Then explain the intended change. `auth`, `init`, `app apply`, `ai`, and `publish` require explicit user authorization because they create credentials, alter repository configuration, consume credits, write generated files, or change remote Maypop state. A `maypop data` write or delete prints a dry run and changes nothing. Never pass `--yes` on your own. The next section says when.
+Then explain the intended change. `auth`, `init`, `app apply`, and `publish` require explicit user authorization because they create credentials, alter repository configuration, or change remote Maypop state. A `maypop data` write or delete prints a dry run and changes nothing. Never pass `--yes` on your own. The next section says when.
 
 ## Inspect and change saved data
 

@@ -29,7 +29,7 @@ Do not add these by default:
 - “Continue with Google,” OAuth buttons, or another parallel social-login flow.
 - A global account avatar/menu whose only purpose is to show who is signed in.
 
-Anonymous share-link visitors can still exist. That does not transfer authentication ownership to the app. If signing in would unlock a capability, use `maypop.signInRequired` to present a contextual action such as “Sign in to save,” and call `maypop.signIn()` so the host handles the flow. If signing in would not change the viewer's permissions, keep the interface read-only instead of prompting.
+Anonymous share-link visitors can still exist. That does not transfer authentication ownership to the app. If signing in would unlock a capability, use `maypop.signInRequired` to present a contextual action such as “Sign in to save,” and call `maypop.signIn()` so the host handles the flow. After signing in, the person returns to the same app, which reloads under their account; a write refused before sign-in is not replayed, and the host tells the person to repeat it. If signing in would not change the viewer's permissions, keep the interface read-only instead of prompting.
 
 Authentication to an external service is a different concern. Prefer an MCP integration connected through Maypop, where app code does not receive credentials. Add a separate third-party authorization flow only when the product explicitly requires it and the current Maypop integration model cannot provide it.
 

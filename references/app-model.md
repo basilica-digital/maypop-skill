@@ -53,7 +53,7 @@ Maypop provisions platform capabilities around the app rather than asking the ap
 - Notifications and share flows use the app's audience and Maypop shell.
 - Live collaboration is available through KV synchronization and optional ephemeral multiplayer sessions.
 
-“Database” in product explanations usually means the app's managed KV store, not a general relational database. Do not promise SQL, arbitrary queries, server functions, or background execution unless a current Maypop contract explicitly provides them.
+“Database” in product explanations usually means the app's managed KV store, not a general relational database. Do not promise SQL, arbitrary queries, or background execution. Server functions run short, on-request handlers next to the app's data; see [functions.md](functions.md).
 
 ## Identity and audience
 

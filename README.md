@@ -4,6 +4,9 @@ A portable Agent Skill for explaining, assessing, designing, and adapting applic
 
 The skill gives an AI coding harness the platform model it needs to answer a deceptively important question correctly: **what is a Maypop app?** It distinguishes Maypop's static browser runtime from a conventional application server and explains how Maypop's SDK provides backend-as-a-service capabilities.
 
+> This repository is a source-available copy for installing and reading. It
+> does not accept pull requests or issues; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## What it covers
 
 - The Maypop app, host, and platform-service layers.
@@ -17,7 +20,7 @@ The skill gives an AI coding harness the platform model it needs to answer a dec
 - Compatibility assessment for existing applications.
 - Migration of common backend responsibilities to Maypop services.
 - `maypop.toml`, static framework builds, and publishing concepts.
-- CLI installation from verified release binaries or Cargo, status-first authentication, `maypop init`, metadata application, publication, and optional profiles.
+- CLI installation through the CLI README, status-first authentication, `maypop init`, metadata application, publication, and optional profiles.
 - Inspecting and changing KV and Drive data in a published app with `maypop data`.
 - Authenticated image, audio, and video generation through `maypop ai` when a harness has no native media tools.
 - The boundary between Maypop-native capabilities and a separately hosted backend.
@@ -76,7 +79,7 @@ the personal skill directory for the harness. For Codex:
 
 ```sh
 mkdir -p ~/.agents/skills
-git clone --branch v1.10.0 --depth 1 \
+git clone --branch v1.13.0 --depth 1 \
   https://github.com/basilica-digital/maypop-skill.git \
   ~/.agents/skills/maypop-app
 ```

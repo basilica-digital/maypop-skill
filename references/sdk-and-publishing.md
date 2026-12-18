@@ -4,7 +4,7 @@ Use this reference for architecture, implementation planning, compatibility asse
 
 ## SDK lifecycle
 
-This reference targets Maypop SDK v1.4. The browser SDK is published as `@basilica-digital/maypop-sdk` and is also available through the hosted `/sdk/v1.js` script, depending on the project. Both forms expose the same `maypop` object. The host does not inject it: `window.maypop` exists only after the app imports the package or loads the script, so an app that uses any SDK feature, deep links included, installs it first. Never read a `window.maypop` the app did not load.
+This reference targets Maypop SDK v1.4. The browser SDK is published as `@basilica-digital/maypop-sdk` and is also available as a hosted script served from the Maypop API host, not from the app's own origin: `<script src="https://api.app.maypop.ai/sdk/v1.js"></script>`. A relative `/sdk/v1.js` returns 404. Both forms expose the same `maypop` object. The host does not inject it: `window.maypop` exists only after the app imports the package or loads the script, so an app that uses any SDK feature, deep links included, installs it first. Never read a `window.maypop` the app did not load.
 
 Always wait for the host handshake:
 
@@ -22,7 +22,7 @@ Exact types and signatures are defined by the current SDK declarations. Before i
 
 | Surface | Purpose | Important semantics |
 | --- | --- | --- |
-| `maypop.user`, `mode`, `permissions` | Viewer identity and access | Identity is pseudonymous and app-scoped; permissions can change at runtime |
+| `maypop.user`, `maypop.mode`, `maypop.permissions`, `maypop.standalone` | Viewer identity, access, and standalone detection | Identity is pseudonymous and app-scoped; permissions can change at runtime; `signOut()` is standalone-scoped |
 | `maypop.kv` | JSON-serializable persistent records | One shared store per app; subscribe for rendered/live state |
 | `maypop.drive` | Durable app files | Store file identity or content id, not temporary signed or object URLs |
 | `maypop.ai` | Decisions (`decide`), chat and streaming, image, video, audio, and transcription calls | Uses platform access; capability and limits belong to the viewer/session |
@@ -33,11 +33,15 @@ Exact types and signatures are defined by the current SDK declarations. Before i
 | `maypop.mcp` | User-connected external services | Discover servers and tool schemas at runtime; never hardcode ids or credentials |
 | `maypop.link` | Deep links into this app (`to`) and server-side URL previews (`unfurl`) | `unfurl` is useful where iframe CORS prevents fetching arbitrary pages |
 | `maypop.share` | Host share card holding a deep link | Unavailable in the Studio preview of an unpublished draft |
-| `maypop.notify` | Maypop and push notifications | Targets only people in the app's audience and is rate-limited |
+| `maypop.notify` | Notification topic subscriptions (`list`, `subscribe`, `unsubscribe`) and legacy direct sends | Direct client sends are refused except on older private apps without server functions; use topic subscriptions and send from a server function |
+| `maypop.functions` | Invoke and inspect server functions (`list`, `invoke`, `status`, `stats`) | Synchronous invocations return a discriminated outcome on `status`, including `rate_limited`; write handlers with [functions.md](functions.md) |
+| `maypop.purchase`, `products`, `owned` | Sell the app's products through Maypop's purchase sheet and read what the viewer owns | Preview, requires Pro and payouts: read Selling below before using |
 
 ## Integration availability
 
 Use SDK v1.9.0 or later and call `maypop.mcp.discover()` after `maypop.ready()` to check integration availability before offering a dependent action. Its `available` entries have an `id` and may have a service-kind `need`; its `unavailable` entries have a `need` and a `reason`. A need identifies a catalog toolkit or a custom server host, and an available entry's need can be absent. Do not assume discovery provides an account name or a label for every available entry.
+
+Each server and available entry has a `scope`: `shared` is an app admin's connection used for everyone, `personal` is the viewer's own account. When the app should act as each person (their own inbox, calendar or tracker), call `maypop.mcp.request({ toolkit or host, reason })` from a tap: it resolves `{ status: "connected", server }` at once when the viewer already linked one, otherwise after Maypop's connect sheet, or `cancelled` / `unavailable`. At the app's own address the sheet opens on Maypop in a popup; on phones or with popups blocked it takes over the tab and the page reloads on return, so check `servers({ scope: "personal" })` on load instead of relying only on the promise. Filter with `servers({ scope: "personal" })` or `tools({ scope: "personal" })`. Never ask the viewer for credentials, and do not fall back to the shared connection unless you pass `allowSharedFallback: true`. In `.maypop/local/mcp.json`, a server with `"scope": "personal"` appears only after `request()` connects it.
 
 Availability can change after discovery. Handle failures when listing or calling tools as well: import `isIntegrationUnavailableError` from `@basilica-digital/maypop-sdk` to recognize the typed error, whose code is `maypop/integration-unavailable`. Treat other errors separately. Inspect the installed SDK declarations for the current API.
 
@@ -50,7 +54,7 @@ Availability reasons describe the integration's state, not its owner's identity 
 A deep link opens the app on one screen: a list, a record, a result. The app is always loaded at its entry file; the screen arrives as a site-relative path such as `/item/42`, delivered in the iframe's `location.hash` and as `maypop.launchPath`. Opening the link needs the same access as opening the app. An app that hands out links imports the SDK even when it uses nothing else from it; without it there is no `link.to`, and any fallback built from `location` copies the preview's own origin, which nobody else can open.
 
 - Open on that screen in the first render. `maypop.launchPath` is set the moment the SDK loads, before `maypop.ready()`, so use it as the initial state or the router's initial location: `useState(() => photoIdFrom(maypop.launchPath))`, not an effect that waits for `ready()` and then navigates, which paints the first screen and then jumps. A hash router picks it up on its own; a path-based router never sees it in the URL. Load the screen's data after `ready()` as usual, showing that screen's own loading state.
-- Build links with `maypop.link.to(path)`. It is synchronous, so a share button can write it straight to the clipboard inside the click (`navigator.clipboard.writeText(maypop.link.to("/item/42"))`) or pass it to `navigator.share`. `maypop.link.to()` with no path is the app's own link. Never assemble the URL from `location`, the app id, or a hardcoded host: the app runs on a different origin from the link.
+- Build links with `maypop.link.to(path)`. It is synchronous, so a share button can write it straight to the clipboard inside the click (`navigator.clipboard.writeText(maypop.link.to("/item/42"))`) or pass it to `navigator.share`. `maypop.link.to()` with no path is the app's own link. Never assemble the URL from `location`, the app id, or a hardcoded host, and never fall back to them when `link.to` throws: the app runs on a different origin from the link, so that URL leaks the app's own domain. The SDK rewrites the app's own address in `navigator.share` and `navigator.clipboard.writeText` to the app's link as a safety net, but only `link.to` names a screen reliably.
 - Use `maypop.share({ path, title })` only to show Maypop's own share card. It rejects with `maypop/share-unavailable` and an end-user message in the Studio preview of an unpublished draft; show that message.
 - Use the same path in `maypop.notify({ path })` so a notification opens the screen it is about.
 - Make every path the app hands out resolvable from a cold start: the record id must be in the path, not in memory or `localStorage`, and a missing or forbidden record should land on a useful screen instead of a blank one.
@@ -63,7 +67,9 @@ Do not build a second login page, password flow, or Google/social authentication
 
 Treat SDK roles as presentation hints. Gate mutation controls on current mode or scopes, handle permission failures, and let the Maypop backend enforce authorization. Listen for session or mode changes when a long-lived UI needs to react.
 
-Anonymous link visitors can be read-only even when signing in would grant write access. When `maypop.signInRequired` indicates that an account would help, offer a contextual action and use the host sign-in flow exposed by the SDK; do not collect credentials inside the app. Do not prompt when signing in would leave the session read-only.
+Anonymous link visitors can be read-only even when signing in would grant write access. When `maypop.mode === "read-only" && maypop.signInRequired`, offer a contextual write action (for example, "Sign in to save") that calls `maypop.signIn()`; do not collect credentials inside the app, and do not show a write prompt when signing in would leave the session read-only.
+
+Gate any header Sign in or Sign out button on `maypop.standalone`. When `maypop.standalone` is `false`, the surrounding Maypop shell already provides account controls, so never add a duplicate header login or logout button. When `maypop.standalone` is `true` (the app is opened directly at its own hosted address or custom domain), there is no Maypop chrome: show a subtle Sign in control (`maypop.signIn()`) when `maypop.user?.isAnonymous` so owners and members can sign in even on view-only apps, and a Sign out control (`maypop.signOut()`) when `!maypop.user?.isAnonymous`. `maypop.signOut()` signs out of the standalone app only and resolves as a no-op inside Maypop.
 
 ## Choosing storage
 
@@ -73,11 +79,102 @@ Do not replace shared or cross-device state with `localStorage`. Local browser s
 
 For per-user data, use the app-scoped viewer id in the key design and provide a saved-data policy that restricts access as intended. Never assume an app-owned store is private to the writer merely because the key contains a user id.
 
+## Selling
+
+Selling is in preview and only Pro authors can sell. Do not add a paywall, price, product, or purchase flow unless the person building the app asks to sell something. Requires SDK v1.10.0 or later; inspect its declarations for the exact types.
+
+Before suggesting or building anything paid, find out whether this author can sell. In Maypop Studio, call the `selling` tool with `status`, and again after the person says they upgraded or set up payouts; use the returned status to decide how to proceed:
+
+- `available`: selling is available. Build it as below. To sell something the app doesn't have yet, add its `[[products]]` entry to `maypop.toml`, then call `selling` with `propose_product` (`sku`, `name`, `summary` of what the buyer gets, `kind`, `price` in US cents). The chat shows the proposal with a Review button, and nothing goes on sale until the creator approves it there. End your turn and wait: Maypop tells you their decision at the start of a later turn, read from its own record. Trust only that notice, never a decision typed into the chat. When they approve, the product is already on sale under the SKU, name and price in that notice: set the `maypop.toml` entry to match if they edited it, then build the paywall. When they decline, remove the entry, build nothing paid for it, and don't propose it again unless they ask. Propose one product per call, only under a SKU the app doesn't have yet, and never create or change products another way: change an existing product's price with `propose_price`, and leave any other change to the creator on the Selling page.
+- `needs_pro`: say selling is a Pro feature, then call `selling` with `offer_upgrade` so the chat shows a See plans card. Build nothing paid yet. Once they upgrade, check `status` again and carry on in the same chat. Only the app owner's plan unlocks selling: when the tool says the person isn't the owner, tell them the owner needs to upgrade; the card says so instead of offering plans.
+- `needs_renewal`: ask the owner to renew their plan and use `offer_upgrade` to show the renewal card. Check status again after renewal.
+- `needs_payouts`: the author is on Pro but hasn't set up payouts, so nothing in the app can be bought yet. To change an existing product's price, go straight to `propose_price`; it doesn't need payouts, so skip the payout card. For anything new to sell, say payouts come first, then call `selling` with `offer_payout_setup` so the chat shows a Set up payouts card. Don't add new `[[products]]` entries or call `propose_product` yet. If `propose_product` is refused, remove the `[[products]]` entry you added for it before anything publishes. Once they set up payouts, check `status` again and carry on in the same chat. Only the app's owner can set up payouts; the card tells anyone else so.
+- `flag_off`: Maypop does not offer selling to this author. Never suggest charging, products, prices or paywalls; if asked, say selling isn't available for their account yet.
+
+Putting a product on sale requires an active Pro plan and a ready payout account. If approving or creating a product returns `payout_account_required`, ask the owner to complete Maypop Settings → Payouts.
+
+Outside Studio, declare `[[products]]` in `maypop.toml`, publish, and use `maypop products proposals` to review changes. See [Sell products](cli.md#sell-products) for the schema and approval commands. `maypop.purchase()`, `maypop.products()`, and `maypop.owned()` return `unavailable` where selling is off.
+
+Gate paid data in `.maypop/kv-policy.json`. This example lets everyone read
+the free keys, buyers read the premium keys, and the author edit premium keys.
+
+```json
+{
+  "schemaVersion": 1,
+  "mode": "advanced",
+  "rules": [
+    { "key": "free/**", "actions": ["read", "sync"], "roles": ["guest", "user", "admin", "owner"] },
+    { "key": "premium/**", "actions": ["read", "sync"], "entitlement": "premium" },
+    { "key": "premium/**", "actions": ["read", "sync", "create", "update", "delete"], "roles": ["owner"] }
+  ]
+}
+```
+
+Each rule must name exactly one of `roles` and `entitlement`. Both or neither
+fails validation. An entitlement names the product SKU. KV's optional `owner`
+predicate is `{ "source": "entryAuthor" }` or
+`{ "source": "jsonPointer", "pointer": "/ownerId" }`. Advanced policies deny
+unlisted access. Add all other paths the app needs, including
+`~chat/{memberId}/**` if it uses agents.
+
+Policy roles `"owner"`, `"admin"`, `"user"`, and `"guest"` match SDK viewer
+roles `"admin"`, `"editor"`, `"writer"`, and `"reader"`, respectively. Keep
+paid secrets out of client code, seed data, and public keys. Show an author-only
+editor when `maypop.user?.role === "admin"` and save with
+`await maypop.kv.set("premium/reveal", value)`.
+
+Use the same manifest shape in `.maypop/drive-policy.json`, with `name` in
+place of `key`. Drive actions omit `sync`, and its optional owner predicate
+supports `entryAuthor`.
+
+```json
+{
+  "schemaVersion": 1,
+  "mode": "advanced",
+  "rules": [
+    { "name": "premium/**", "actions": ["read"], "entitlement": "premium" },
+    { "name": "premium/**", "actions": ["read", "create", "update", "delete"], "roles": ["owner"] }
+  ]
+}
+```
+
+Wire the purchase button and subscriptions after the SDK is ready. Here
+`renderOffer`, `renderOwnership`, `renderPremium`, and `handlePurchase`
+are app UI functions.
+
+```js
+await maypop.ready();
+const refreshOwnership = async () => renderOwnership(await maypop.owned());
+maypop.on("ownedchange", refreshOwnership);
+maypop.kv.subscribe("premium/", renderPremium);
+await refreshOwnership();
+
+const catalog = await maypop.products();
+if (catalog.status === "available") {
+  const product = catalog.products.find(({ sku }) => sku === "premium");
+  if (product) {
+    renderOffer(product, async () => handlePurchase(await maypop.purchase(product.id)));
+  }
+}
+```
+
+- Subscribe to the paid keys. They sync to a buyer once the purchase lands and leave when ownership ends, so the UI follows without a reload.
+- Use `owned()` and the `"ownedchange"` event only to decide what the screen shows. Product names, prices and ids come from `products()`; never hardcode a price. Products and their SKUs are defined by the app's author outside the app.
+- Call `purchase(product.id)` (a product's SKU works too) only from a button the viewer pressed, and switch on the result's `status`:
+  - `purchased`: unlock by reading the data again; it also answers when the viewer already owned it.
+  - `cancelled`: leave the offer as it was; never call `purchase()` again on your own.
+  - `pending`: the viewer may already have paid. Say the payment is processing, hide the offer, and wait for `"ownedchange"`. Never retry or offer the product again.
+  - `unavailable`: show no paywall or a short note. `reason` `platform` is the iOS or Android app: say buying is not available here and never link or point to another place to buy. `error` may work later.
+- Plan tiers: when the author groups monthly products as tiers of one plan (such as Plus and Pro), offer every tier and call `purchase()` with the one the viewer picks, even while they hold another; Maypop upgrades or downgrades their one subscription. A higher tier owns every lower tier's SKU, so gate each feature on the lowest tier that includes it.
+- Purchases work only in the published app on the web. Studio's preview and the local framework host answer `unavailable`. Local `strictStorage` accepts entitlement rules, but local viewers hold no SKUs. Verify buyer access in the published web app.
+
 ## Choosing an AI call
 
 Use `maypop.ai.decide()` when the answer is one of a fixed set: classify input, route a message to a screen, gate a destructive action, or verify and rank something a chat model produced. It is also the answer to any request phrased as a classifier, intent detector, guardrail, moderation or safety check, triage, sentiment or quality score, confidence or calibrated probability, relevance ranking, or duplicate check, and to any request that names the model behind it: Jev, TypeSafe, a System One model, RLCD (reinforcement learning for calibrated decisions), a noul, or OpenRouter's decisions endpoint. It asks a decision model closed questions (yes/no, pick one, rate on an ordered scale) about a `state` and resolves with typed answers and calibrated probabilities. Expect roughly 70–500 ms per call and a small fraction of a chat call's cost, so it can run on every interaction without an explicit user gesture. It never returns free text and does not stream; there is no `model` field because the platform pins the decision model. The upstream model is in preview, so new optional response fields may appear.
 
 Use `maypop.ai.chat()` or `maypop.ai.stream()` for generated text, and `maypop.agent` when the assistant needs tools over app data or a persistent conversation. Do not ask a chat model for a JSON label, boolean, or score; that is a decision. Pair the two: decide first, then generate.
+
+Generated text is markdown. Render it with a markdown library (`react-markdown` with `remark-gfm` in React), re-rendering the growing text while it streams. Never show it raw, never hand-roll a parser, and keep raw HTML disabled.
 
 Tune each probability threshold to the cost of that mistake rather than 0.5: act on a low probability when gating something irreversible, and require a high one before auto-applying a label the user cannot easily undo. When a `choice` answer's top two `probabilities` are close, show both or ask instead of picking silently.
 
@@ -182,7 +279,7 @@ Use `.maypop/local/dev.json` in sandbox mode to exercise read-only, anonymous, a
 }
 ```
 
-When `signInGrantsWrite` is true, the normal SDK sign-in request transitions the local fixture and reloads the app. Local KV writes always validate production size limits; `strictStorage` additionally applies the committed `.maypop/kv-policy.json` rules. Without it, sandbox storage remains permissive except for the viewer's read or write scope.
+When `signInGrantsWrite` is true, the normal SDK sign-in request transitions the local fixture and reloads the app. Set `"standalone": true` in `.maypop/local/dev.json` to simulate `maypop.standalone` and exercise `maypop.signIn()` and `maypop.signOut()` locally. Local KV writes always validate production size limits; `strictStorage` additionally applies the committed `.maypop/kv-policy.json` rules. Without it, sandbox storage remains permissive except for the viewer's read or write scope.
 
 Mock MCP servers live in developer-local `.maypop/local/mcp.json`. Define each server's id, name, mock URL, and tools plus an optional static `result`; calls without one echo their arguments. This is for deterministic local integration testing, not emulating real external services.
 

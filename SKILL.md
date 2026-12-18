@@ -44,11 +44,15 @@ Do not call every Maypop app “full stack.” A standalone static app may use n
 - For compatibility assessment, inspect the supplied project and classify it as already compatible, convertible, or dependent on a separate backend.
 - For interface or product design, read [references/host-environment.md](references/host-environment.md) so the app complements Maypop's authentication and surrounding chrome instead of duplicating them.
 - For architecture, implementation beyond the small-edit route, or local SDK testing, also read [references/sdk-and-publishing.md](references/sdk-and-publishing.md). Target `@basilica-digital/maypop-sdk` v1.4 and update an older declared dependency with the project's package manager before relying on v1.4 behavior. Prefer its framework host for Vite, Rsbuild, and Next.js projects that need local data, authenticated AI, notification inspection, or a connected app session before deployment.
+- For logic a modified client must not bypass (trusted scores, validated state changes, app-wide KV totals, or notifications the server addresses), read [references/functions.md](references/functions.md) before writing a server function. Keep UI, drafts and browser APIs in the client.
 - For using another Maypop app as a reference, read [references/app-references.md](references/app-references.md). Inspect imported source with filesystem tools and respect any requested aspect.
 - For CLI installation, authentication, initialization, `maypop.toml`, metadata, profiles, AI media generation, publishing, or KV and Drive data saved in a published app, read [references/cli.md](references/cli.md). Check the selected session with `maypop status` before proposing `maypop auth`; authenticate only when status reports no valid signed-in account. Use the installed command's `--help` output as the final authority on available flags. `maypop data` reads and changes a published app's saved data. Never pass `--yes` on your own: only for the exact command the user approved after seeing its dry run, and run a new dry run for any change. Local data stays on the framework host in [references/sdk-and-publishing.md](references/sdk-and-publishing.md).
-- When the harness has no native image, audio, or video generator, use authenticated `maypop ai` commands as the fallback for deliberate app assets. Generation consumes credits and changes a local file, so require the user's authorization, run each paid request only once, and never retry it automatically.
+- When the harness has no native image, audio, or video generator, use authenticated `maypop ai` commands as the fallback for deliberate app assets.
 - For exact SDK code, inspect the installed v1.4 `@basilica-digital/maypop-sdk` declarations or the host's `/sdk/v1.d.ts` contract before writing code. Never infer method names or signatures from this skill's summary.
+- Declare `[app].languages` or `[app].language_neutral` and follow `maypop.language` for multilingual apps. See [CLI metadata](references/cli.md).
 - For publication, inspect `maypop.toml`, framework configuration, Git state, and build output. Before publishing, set `[app].content_rating` in `maypop.toml` to `mature` if the app contains sexual content, graphic violence, gambling, drugs, or alcohol; otherwise set it to `general`. Authentication, initialization, metadata application, publication, and `maypop data` writes change local or remote state; do not run them without explicit authorization. Never pass `--yes` to `maypop data` on your own.
+
+For a personal or single-group app without per-user data isolation, set `remix_only = true` under `[app]` in `maypop.toml` with remixing enabled. Examples include expense splitters, family albums, trip planners, RSVPs, and habit or budget trackers. Guests can still read shared data, so keep private information out of public demos.
 
 ## Write useful listing metadata
 
@@ -66,6 +70,10 @@ Compose the image as a full-bleed 4:3 cover. Prefer a 2048x1536 source when the 
 
 Save generated art inside the app repository, set `[app].thumbnail` in `maypop.toml` to its repository-relative path, and preview the important crops before applying metadata. Do not replace user-provided art without permission. Applying metadata remains a remote mutation and still requires explicit authorization.
 
+## Give the app a favicon
+
+When creating an app, draw an app-specific SVG favicon at `public/favicon.svg` and link it from `index.html` with `<link rel="icon" type="image/svg+xml" href="/favicon.svg" />`, replacing any placeholder icon. Design it to read at 16x16 and 32x32: one bold shape or glyph in the app's palette on a solid rounded square, with no fine detail and no text beyond a single letter. An app without its own favicon shows the Maypop mark.
+
 ## Assess an existing application
 
 Separate the application into browser code and server dependencies. Look for server routes, server actions, middleware, Node built-ins, filesystem access, databases, secrets, background jobs, webhooks, and server-render-only behavior.
@@ -82,6 +90,7 @@ Map requirements deliberately:
 | Ephemeral live sessions | `maypop.multiplayer` |
 | External connected services | `maypop.mcp`, discovered at runtime |
 | App notifications | `maypop.notify` |
+| Paid features or content (only when asked to sell; in preview) | `maypop.purchase` with the paid data in KV or Drive behind an `entitlement` policy rule |
 | Arbitrary server computation, SQL, secrets, jobs, or webhooks | Redesign for Maypop services or retain a separately hosted backend |
 
 Do not claim a project is compatible merely because it contains `maypop.toml`. Confirm its production build is static and that no required feature depends on a server process.
@@ -102,10 +111,12 @@ For a framework project, report:
 - Await `maypop.ready()` before using the SDK. Treat identities as app-scoped and pseudonymous.
 - Gate mutation UI on live permissions or mode. Server enforcement remains authoritative.
 - Use durable Maypop storage instead of `localStorage` for shared or cross-device state.
+- Selling is in preview: add a paywall only when asked, and then gate the paid data with an `entitlement` (SKU) rule in the KV or Drive policy, never by hiding UI, since the published bundle is public. Never retry or re-offer after a `pending` purchase. Read the Selling section of [references/sdk-and-publishing.md](references/sdk-and-publishing.md) first.
 - Use persistent KV for durable collaboration and multiplayer only for ephemeral presence or low-latency sessions.
 - Feature-detect optional integrations and degrade gracefully.
 - Deep links arrive as `maypop.launchPath`, not as the page path: render the first screen from it without waiting for `maypop.ready()`, and build links with `maypop.link.to(path)`, never from `location`. Both need the SDK imported; the host does not inject `window.maypop`.
 - Use `maypop.ai.decide()` for classification, routing, gating, and verification: closed questions with a fixed set of answers. That covers anything a user calls a classifier, intent detector, router, guardrail, moderation or safety check, triage, sentiment or quality score, confidence or calibrated probability, relevance ranking, or duplicate check, and any request that names Jev, TypeSafe, a System One model, RLCD (reinforcement learning for calibrated decisions), a noul, or OpenRouter's decisions endpoint. Never ask a chat model to return a JSON label for those, and do not substitute logprobs, embeddings, or keyword matching. Choose each probability threshold by the cost of the mistake, not 0.5, and never display a decision as text; generate text with `chat` or `stream` after deciding.
+- Text generated by `maypop.ai` and `maypop.agent` is markdown. Render it with a markdown library wherever the app shows it, never as raw text.
 - Treat Studio iterations as editing history and published versions as released artifacts; do not use the terms interchangeably.
 
 ## Communicate uncertainty precisely
