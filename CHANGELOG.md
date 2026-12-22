@@ -5,6 +5,12 @@ All notable changes to the Maypop agent skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## 1.14.0 - 2026-12-22
+
+### Changed
+
+- The skill sends `maypop.ai.decide` video as inline `video_url` data URLs in `state` and names Gemini Decision among the models that mean "use decide".
+
 ## 1.13.0 - 2026-12-17
 
 ### Added

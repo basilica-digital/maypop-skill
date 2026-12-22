@@ -48,6 +48,10 @@ quota_scope = "user"
   requires app admin access. Drive always uses the caller's Drive permissions.
 - `notify = true` allows `notify.send`, `notify.subscribe`,
   `notify.unsubscribe` and `notify.subscribers`.
+- `feed = true` (preview; read [Feed cards](#feed-cards) first) allows
+  `feed.post` and `feed.remove`. Deploying it fails with
+  "`feed = true` is not available for this app" until feed cards are on for
+  the app's owner; drop it then.
 - All calls share the app budget. With `quota_scope = "user"` (default),
   members also spend their own budget. Guests always use only the app budget.
   Set `quota_scope = "app"` to charge only the app for everyone. `cost` (1 to
@@ -117,6 +121,34 @@ doesn't mean they will be notified. Maypop doesn't tell the app when they won't
 be, so don't promise a notification in the UI. Direct client sends with
 `maypop.notify({ to, title })` are refused with `403`; send from a function.
 
+## Feed cards
+
+Feed cards are in preview. In Maypop Studio, build or suggest them only when
+`$MAYPOP_FEED_CARDS` is `1` in your shell. Otherwise don't, and if asked, say
+they aren't available for this app yet. Outside Studio, deploying a function
+with `feed = true` is refused unless the app's owner has feed cards on.
+
+A function with `feed = true` posts cards to people's Home. Post a card for
+something that stays true for a while (today's puzzle, an open poll, a running
+score); send a notification when something needs attention now.
+
+```ts
+import { accept, feed } from "@basilica-digital/maypop-sdk/functions";
+
+export default function handle() {
+  return accept(feed.post({ key: "puzzle/today", title: "Today's puzzle is ready", path: "/puzzles/today" }));
+}
+```
+
+- Each `key` (1-128 letters, digits and `_-/.:`) holds one live card. Posting
+  it again replaces that card's `title` (required, at most 120 characters),
+  `body` (at most 1,000) and `path` in place and returns `replaced: true`; a
+  field you leave out is cleared.
+- `feed.remove(key)` returns `{ removed }`. Posting a removed key makes a new
+  card.
+- Cards take only `key`, `title`, `body` and `path`; any other field is
+  refused.
+
 ## Call it from the browser
 
 ```ts
@@ -156,7 +188,7 @@ runs the built functions against local KV, Drive, members and notifications.
 The running dev server picks up a new build on the next call; pass its real
 port to `--local`. Test a rejection and an acceptance, then reload the app and
 check the saved data. `/_maypop/notifications` on the dev server shows captured
-notifications and topic subscriptions.
+notifications and topic subscriptions, and `/_maypop/feed` shows posted cards.
 
 Building `.ts`, `.js` and `.mjs` needs `esbuild`; local `.wasm` components need
 Node and `@bytecodealliance/jco-transpile`. Install them in the project or point
