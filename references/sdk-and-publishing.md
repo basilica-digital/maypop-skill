@@ -32,7 +32,8 @@ Exact types and signatures are defined by the current SDK declarations. Before i
 | `maypop.multiplayer` | Ephemeral rooms and peer-to-peer sessions | Use KV for durable state; use multiplayer for session state or low-latency traffic |
 | `maypop.mcp` | User-connected external services | Discover servers and tool schemas at runtime; never hardcode ids or credentials |
 | `maypop.link` | Deep links into this app (`to`) and server-side URL previews (`unfurl`) | `unfurl` is useful where iframe CORS prevents fetching arbitrary pages |
-| `maypop.share` | Host share card holding a deep link | Unavailable in the Studio preview of an unpublished draft |
+| `maypop.share` | Maypop's Share card for a deep link: send to a chat, copy, or the device share sheet | Unavailable in the Studio preview of an unpublished draft |
+| `maypop.haptics` | Short tactile feedback (`impact`, `selection`, `notification`) | Native haptics in Maypop's phone apps, a short vibration in browsers that support it, nothing elsewhere; never throws |
 | `maypop.notify` | Notification topic subscriptions (`list`, `subscribe`, `unsubscribe`) and legacy direct sends | Direct client sends are refused except on older private apps without server functions; use topic subscriptions and send from a server function |
 | `maypop.functions` | Invoke and inspect server functions (`list`, `invoke`, `status`, `stats`) | Synchronous invocations return a discriminated outcome on `status`, including `rate_limited`; write handlers with [functions.md](functions.md) |
 | `maypop.purchase`, `products`, `owned` | Sell the app's products through Maypop's purchase sheet and read what the viewer owns | Preview, requires Pro and payouts: read Selling below before using |
@@ -55,11 +56,20 @@ A deep link opens the app on one screen: a list, a record, a result. The app is 
 
 - Open on that screen in the first render. `maypop.launchPath` is set the moment the SDK loads, before `maypop.ready()`, so use it as the initial state or the router's initial location: `useState(() => photoIdFrom(maypop.launchPath))`, not an effect that waits for `ready()` and then navigates, which paints the first screen and then jumps. A hash router picks it up on its own; a path-based router never sees it in the URL. Load the screen's data after `ready()` as usual, showing that screen's own loading state.
 - Build links with `maypop.link.to(path)`. It is synchronous, so a share button can write it straight to the clipboard inside the click (`navigator.clipboard.writeText(maypop.link.to("/item/42"))`) or pass it to `navigator.share`. `maypop.link.to()` with no path is the app's own link. Never assemble the URL from `location`, the app id, or a hardcoded host, and never fall back to them when `link.to` throws: the app runs on a different origin from the link, so that URL leaks the app's own domain. The SDK rewrites the app's own address in `navigator.share` and `navigator.clipboard.writeText` to the app's link as a safety net, but only `link.to` names a screen reliably.
-- Use `maypop.share({ path, title })` only to show Maypop's own share card. It rejects with `maypop/share-unavailable` and an end-user message in the Studio preview of an unpublished draft; show that message.
+- Use `maypop.share({ path, title, text })` from a tap to open Maypop's Share card, where people send the page to a Maypop chat, copy its link, or go on to the device's share sheet. `text` (or `title`) becomes the suggested note, so write it as something the sharer would say. On the app's own public address it opens the browser's share sheet instead. It rejects with `maypop/share-unavailable` and an end-user message in the Studio preview of an unpublished draft; show that message.
 - Use the same path in `maypop.notify({ path })` so a notification opens the screen it is about.
 - Make every path the app hands out resolvable from a cold start: the record id must be in the path, not in memory or `localStorage`, and a missing or forbidden record should land on a useful screen instead of a blank one.
 
 The local host opens deep links the way Maypop does, so a link that lands correctly in development lands correctly once published.
+
+## Haptics
+
+Use `maypop.haptics` to make key moments in a game or interactive app felt on a phone. It needs an SDK whose declarations include `haptics`; check the installed types first.
+
+- `impact(style)` for something landing, snapping or colliding (`light`, `medium`, `heavy`, `rigid`, `soft`; `medium` by default), `selection()` for moving between choices, and `notification("success" | "warning" | "error")` for how an action turned out.
+- Call it after `maypop.ready()`, from the same code that shows the result. It returns at once, never throws and reports nothing, so do not feature-detect, await or wrap it.
+- Pick a few moments: a meaningful tap, a match, a level win, an error. Never fire it every frame, on scroll or on every tap; calls made before about 50 ms have passed since the last haptic ended are dropped.
+- Never make it the only feedback. iPhone browsers and desktops play nothing, so pair it with a visible change.
 
 ## Authentication and authorization
 
@@ -278,6 +288,8 @@ Use `.maypop/local/dev.json` in sandbox mode to exercise read-only, anonymous, a
   "strictStorage": true
 }
 ```
+
+`viewer.session` picks the session a signed-in viewer gets: `"member"`, or `"guest"` for someone who opened a public app from its link. Server functions with `access = "member"` refuse a guest. It defaults to `"member"`, or to `"guest"` for an anonymous viewer whose `signedInRole` is `"writer"`.
 
 When `signInGrantsWrite` is true, the normal SDK sign-in request transitions the local fixture and reloads the app. Set `"standalone": true` in `.maypop/local/dev.json` to simulate `maypop.standalone` and exercise `maypop.signIn()` and `maypop.signOut()` locally. Local KV writes always validate production size limits; `strictStorage` additionally applies the committed `.maypop/kv-policy.json` rules. Without it, sandbox storage remains permissive except for the viewer's read or write scope.
 

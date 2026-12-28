@@ -27,10 +27,9 @@ source = "functions/score.ts"
 title = "Submit score"
 description = "Records a verified score for the caller."
 input_schema = { type = "object", required = ["points"], properties = { points = { type = "number" } } }
-access = "member"
+access = "signed_in"
 roles = ["writer", "editor", "admin"]
 elevated = true
-notify = true
 quota_scope = "user"
 ```
 
@@ -38,8 +37,15 @@ quota_scope = "user"
   `.wasm` component. At most 16 functions per app; names use letters, digits,
   `_` and `-`.
 - `access` defaults to `"none"`: nobody can call the function until you choose
-  `"any"` (guests included), `"member"`, `"admin"` or `"owner"`. `roles`
-  narrows the callers further.
+  `"any"` (signed-out visitors included), `"signed_in"`, `"member"`, `"admin"`
+  or `"owner"`. `roles` narrows the callers further.
+- Someone who opens a public or unlisted app from its link gets a guest session
+  even when signed in, so `"member"` refuses them. For a public game's scores or
+  anything else visitors do under their own name, use `"signed_in"`: it accepts
+  members and signed-in visitors and refuses signed-out ones. A signed-in visitor
+  has role `writer` when the link lets people use the app and `reader` when it is
+  view only. Keep `"member"` for member-only actions and for functions that use
+  the [notify calls that need a member session](#notifications).
 - `elevated` defaults to `false`: KV calls enforce the caller's own KV policy.
   Set `elevated = true` only when the function must read or write KV keys
   outside the caller's policy (such as app-wide totals or server-owned keys);
@@ -53,7 +59,8 @@ quota_scope = "user"
   "`feed = true` is not available for this app" until feed cards are on for
   the app's owner; drop it then.
 - All calls share the app budget. With `quota_scope = "user"` (default),
-  members also spend their own budget. Guests always use only the app budget.
+  signed-in callers also spend their own budget. Signed-out visitors always use
+  only the app budget.
   Set `quota_scope = "app"` to charge only the app for everyone. `cost` (1 to
   100, default 1) sets how many call units each call uses. A timed-out call
   spends its full fuel reservation.
@@ -70,7 +77,7 @@ Default-export one function. It receives the validated input and returns
 synchronous; there is no network, timer or filesystem access.
 
 ```ts
-import { accept, caller, kv, notify, reject } from "@basilica-digital/maypop-sdk/functions";
+import { accept, caller, kv, reject } from "@basilica-digital/maypop-sdk/functions";
 
 export default function score(input: { points: number }) {
   const me = caller().userId;
@@ -78,17 +85,14 @@ export default function score(input: { points: number }) {
   if (!Number.isInteger(input.points) || input.points < 0 || input.points > 100)
     return reject("Scores are whole numbers from 0 to 100", { code: "invalid" });
   const best = kv.get<number>(`scores/${me}`) ?? 0;
-  if (input.points > best) {
-    kv.set(`scores/${me}`, input.points);
-    notify.send({ topic: "leaderboard", title: "New high score", path: "/leaderboard" });
-  }
+  if (input.points > best) kv.set(`scores/${me}`, input.points);
   return accept({ best: Math.max(best, input.points), players: kv.count("scores/") });
 }
 ```
 
 The CLI also accepts the import name `maypop-functions`. Helpers:
 
-- `caller()`: app id, user id (`null` for guests), roles, `isOwner`, `isAdmin`.
+- `caller()`: app id, user id (`null` when signed out), roles, `isOwner`, `isAdmin`.
 - `kv.get`, `kv.set`, `kv.delete`, `kv.count(prefix)` and
   `kv.query(prefix, { after, limit })`, which returns `{ entries, nextCursor,
   hasMore }`. Page with `after: nextCursor` while `hasMore`; each page holds at
@@ -113,6 +117,12 @@ Add `title` and optionally `body`, `path` (an in-app path that opens on tap)
 and `data`. A function can manage subscriptions with
 `notify.subscribe({ topic, userId })`, `notify.unsubscribe(...)` and read
 `notify.subscribers(topic)`.
+
+Some calls need a caller with a member session and throw `forbidden` for a
+guest, even a signed-in one: `notify.send` with `topic` or `all`,
+`notify.subscribers`, and `notify.subscribe` or `notify.unsubscribe` with a
+`userId`. Give functions that make them `access = "member"`. A signed-in guest
+can still be subscribed or unsubscribed by leaving out `userId`.
 
 In the browser the signed-in viewer manages their own topics with
 `maypop.notify.list()`, `maypop.notify.subscribe(topic)` and
@@ -173,7 +183,9 @@ switch (result.status) {
 `maypop.functions.list()` returns the functions the current viewer may call.
 `invoke` resolves with the outcome instead of throwing for rejections and rate
 limits; handle transport errors separately and do not retry side effects
-automatically. `maypop.functions.status(executionId)` reads a recorded call.
+automatically. A caller the function's `access` or `roles` refuses gets a thrown
+`maypop/forbidden` error whose message says why, such as "Sign in to use this
+function". `maypop.functions.status(executionId)` reads a recorded call.
 
 ## Build and test locally
 
@@ -186,8 +198,10 @@ Run `maypop functions build` in the app root after every handler or manifest
 change. `maypop dev` builds them and starts the dev server, whose local host
 runs the built functions against local KV, Drive, members and notifications.
 The running dev server picks up a new build on the next call; pass its real
-port to `--local`. Test a rejection and an acceptance, then reload the app and
-check the saved data. `/_maypop/notifications` on the dev server shows captured
+port to `--local`. To test as a signed-in visitor of a public app, set
+`"viewer": { "session": "guest", "role": "writer" }` in `.maypop/local/dev.json`
+and restart the dev server. Test a rejection and an acceptance, then reload the
+app and check the saved data. `/_maypop/notifications` on the dev server shows captured
 notifications and topic subscriptions, and `/_maypop/feed` shows posted cards.
 
 Building `.ts`, `.js` and `.mjs` needs `esbuild`; local `.wasm` components need

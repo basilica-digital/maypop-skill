@@ -5,6 +5,28 @@ All notable changes to the Maypop agent skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## 1.15.0 - 2026-12-28
+
+### Added
+
+- The skill now covers `orientation` in `maypop.toml`, for apps that need a sideways phone or support both ways.
+- The skill now covers `maypop.haptics` and when to use tactile feedback in games and interactive apps.
+- The skill now asks for a daily return loop and contextual invites in new apps, and has a guide to first-use, sharing and sound.
+
+### Changed
+
+- The skill now covers relative media paths, full-screen games, real member avatars, owner-only sample data cleanup and showing real SDK errors.
+- The skill explains `access = "signed_in"` and uses it for recording scores in public apps, where `access = "member"` refuses signed-in visitors.
+- The README links to the Maypop site and documentation.
+- The skill now says `maypop init` starts public apps at `link_access = "use"`.
+- The skill now asks apps to explain a failed SDK call in plain words, offer a retry and keep the raw error in the console.
+- The skill now describes `maypop.share()` as opening Maypop's Share card and covers its `text` option.
+- The CLI reference now says which `maypop status` reasons a new sign-in fixes.
+
+### Fixed
+
+- The skill adds sample data with `maypop.kv.seed`, so opening an app in a new browser no longer overwrites saved data.
+
 ## 1.14.0 - 2026-12-22
 
 ### Changed

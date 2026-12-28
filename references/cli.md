@@ -76,7 +76,9 @@ maypop status
 
 `status` is read-only. It reports backend connectivity, the selected profile, and whether that profile has a valid authenticated account. If it reports `Authenticated: yes`, keep using that session and do not run `maypop auth` again.
 
-Only when `status` reports no valid authentication, obtain authorization from the user and run:
+`Authenticated: no` gives the reason in parentheses. A new sign-in helps only when the reason is `token expired or revoked`, or when there is no reason because the profile has no saved sign-in. For each other reason, such as a missing Pro plan, new terms to accept, or a server that does not answer, tell the user the reason and do not run `maypop auth`.
+
+When a new sign-in helps, obtain authorization from the user and run:
 
 ```sh
 maypop auth
@@ -273,11 +275,12 @@ document language to the translation actually shown.
 - `content_rating`: `mature` for apps containing sexual content, graphic violence, gambling, drugs, or alcohol; `general` otherwise. Set it before publishing.
 - `link_access`: `request`, `view`, or `use`; the backend validates it together with visibility.
 - `remix_only`: For a personal or single-group app without per-user data isolation, set `remix_only = true` under `[app]` in `maypop.toml` with remixing enabled. Examples include expense splitters, family albums, trip planners, RSVPs, and habit or budget trackers. Guests can still read shared data, so keep private information out of public demos. Apply the declaration with `maypop app apply` after approval. When `maypop.session.isPreview` is true, guest KV edits and Drive uploads disappear on reload.
+- `orientation`: `portrait`, `landscape`, or `both`, for phones and tablets. The iOS and Android apps turn a phone to match, or let it turn freely for `both`; a browser or a tablet asks the person to turn the device. Undeclared apps stay upright on a phone. Declare only orientations whose layout you checked, at 390x844 for portrait and 844x390 for landscape. Apply it with `maypop app apply` after approval.
 - `allow_remixing`: whether others may create a new app derived from this one.
 - `tags`: use at most one current store category id: `education`, `social`, `productivity`, `games`, `entertainment`, `design`, `music`, `family`, `travel`, `sports`, or `fitness`. Maypop reads the first tag as the category, so do not add invented or SEO-style tags.
 - `thumbnail`: repository-relative image path; it must remain inside the repository. Use a full-bleed 4:3 cover, preferably a 2048x1536 source or a 1200x900 optimized asset. When an image-generation skill is available, prefer purpose-made cover art over a placeholder, icon, or UI screenshot; see the thumbnail guidance in `SKILL.md`.
 
-`maypop init` starts private and unlisted apps at `link_access = "request"`; public apps start at `link_access = "view"`. Not every reach pair is valid—for example, a publicly listed app cannot use `request` link access.
+`maypop init` starts private and unlisted apps at `link_access = "request"`; public apps start at `link_access = "use"`, so signed-in visitors can save. An explicit `link_access` is kept. Not every reach pair is valid—for example, a publicly listed app cannot use `request` link access.
 
 Editing `[app]` does not change Maypop by itself. `maypop publish` sends the content rating before publication, using `general` if the field is omitted. A later publication failure can still leave the app's rating changed, including to `general` when omitted. The server may retain a different effective rating; inspect the app rather than assuming the declaration took effect. Publishing does not apply the other `[app]` fields. Apply metadata explicitly:
 

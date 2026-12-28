@@ -58,6 +58,7 @@ Ask whether the element helps someone operate the app's content. If it only repe
 - Respond to the app iframe's actual width and height. Do not infer layout from the top-level window, the presence of a desktop sidebar, or a touch-device check.
 - Expect the app to appear docked, expanded, fullscreen, and on narrow mobile surfaces.
 - Keep all app functionality reachable when the viewport changes. Use internal scrolling deliberately and avoid placing controls under fixed app-owned overlays.
+- For games, fill the iframe edge to edge (`100vw × 100dvh`, `overflow: hidden`) with no page header, card, sidebar or page scroll, and float the start, HUD, mute and restart controls over the live scene.
 - Do not reserve space for Maypop's current header or navigation. The host lays out the iframe below or beside its own chrome.
 - Follow the host theme through the SDK-provided theme state or mirrored document theme attributes when the app supports both modes.
 

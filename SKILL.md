@@ -43,6 +43,7 @@ Do not call every Maypop app “full stack.” A standalone static app may use n
 - For an explanation, distinguish app code, the Maypop host, and Maypop platform services. Correct misconceptions directly.
 - For compatibility assessment, inspect the supplied project and classify it as already compatible, convertible, or dependent on a separate backend.
 - For interface or product design, read [references/host-environment.md](references/host-environment.md) so the app complements Maypop's authentication and surrounding chrome instead of duplicating them.
+- For a new app, a repeat activity, collaboration or sound, follow [Build for return and sharing](#build-for-return-and-sharing) and read [references/engagement-and-retention.md](references/engagement-and-retention.md) for more first-use, return and sharing patterns.
 - For architecture, implementation beyond the small-edit route, or local SDK testing, also read [references/sdk-and-publishing.md](references/sdk-and-publishing.md). Target `@basilica-digital/maypop-sdk` v1.4 and update an older declared dependency with the project's package manager before relying on v1.4 behavior. Prefer its framework host for Vite, Rsbuild, and Next.js projects that need local data, authenticated AI, notification inspection, or a connected app session before deployment.
 - For logic a modified client must not bypass (trusted scores, validated state changes, app-wide KV totals, or notifications the server addresses), read [references/functions.md](references/functions.md) before writing a server function. Keep UI, drafts and browser APIs in the client.
 - For using another Maypop app as a reference, read [references/app-references.md](references/app-references.md). Inspect imported source with filesystem tools and respect any requested aspect.
@@ -50,9 +51,19 @@ Do not call every Maypop app “full stack.” A standalone static app may use n
 - When the harness has no native image, audio, or video generator, use authenticated `maypop ai` commands as the fallback for deliberate app assets.
 - For exact SDK code, inspect the installed v1.4 `@basilica-digital/maypop-sdk` declarations or the host's `/sdk/v1.d.ts` contract before writing code. Never infer method names or signatures from this skill's summary.
 - Declare `[app].languages` or `[app].language_neutral` and follow `maypop.language` for multilingual apps. See [CLI metadata](references/cli.md).
+- When an app needs a sideways phone, or supports both ways, declare `[app].orientation` as `landscape` or `both`. See [CLI metadata](references/cli.md).
 - For publication, inspect `maypop.toml`, framework configuration, Git state, and build output. Before publishing, set `[app].content_rating` in `maypop.toml` to `mature` if the app contains sexual content, graphic violence, gambling, drugs, or alcohol; otherwise set it to `general`. Authentication, initialization, metadata application, publication, and `maypop data` writes change local or remote state; do not run them without explicit authorization. Never pass `--yes` to `maypop data` on your own.
 
 For a personal or single-group app without per-user data isolation, set `remix_only = true` under `[app]` in `maypop.toml` with remixing enabled. Examples include expense splitters, family albums, trip planners, RSVPs, and habit or budget trackers. Guests can still read shared data, so keep private information out of public demos.
+
+## Build for return and sharing
+
+Whenever people can return, compare, collaborate or invite friends, build on the Maypop SDK instead of local-only state: `maypop.kv` with a `.maypop/kv-policy.json` access policy, `maypop.user`, `maypop.members()`, `maypop.share({ path })`, `maypop.link.to(path)`, `maypop.launchPath` and opt-in `maypop.notify`.
+
+Unless the request is explicitly solo, private or static (a calculator, a one-off utility), give a new app both:
+
+- **A daily or recurring return loop** that fits the activity: a UTC daily seed, challenge or prompt, a streak, or a shared board or leaderboard in `maypop.kv`.
+- **Contextual in-app sharing and friend invites** at peak moments: a scorecard, a win screen, a finished creation, an invite button for a room or board. Put the moment in the link path with `maypop.share({ path })` or `maypop.link.to(path)`, and open straight on it from `maypop.launchPath`.
 
 ## Write useful listing metadata
 
@@ -106,7 +117,14 @@ For a framework project, report:
 
 - The app owns its identity, data, files, versions, sessions, and release state. A group is an audience, not an owner or a separate deployment.
 - Maypop owns account authentication. Do not add an app-level login, signup, password, or social-auth flow by default; use the SDK's host sign-in path when an anonymous visitor needs an account.
-- Maypop's shell already presents global app identity, authoring, sharing, navigation, and account controls. Product apps should avoid duplicating that chrome, while still using headings and app-specific actions when they help the content.
+- Maypop's shell already presents global app identity, authoring, sharing, navigation, and account controls. Product apps should avoid duplicating that chrome, including a generic "share this app" button, while still using headings and app-specific actions when they help the content. Contextual share and invite actions are app-specific and belong in the app: challenging a friend on a score or seed, inviting people to a room or group, or sharing a specific creation, built with `maypop.share({ path })` or `maypop.link.to(path)` and routed from `maypop.launchPath`.
+- Apps may be served under a subpath such as `/__app/<id>/`. Reference local images and media with a Vite import (`import art from "./assets/art.png"`) or a relative `./art.png` path, never a leading-slash `/art.png`; `/_shelf/` paths are the exception.
+- Generate a distinct, purpose-built image for each distinct card, slot or subject. Never reuse one generated image across unrelated cards.
+- Show people with their real identity: `maypop.user.avatarUrl` and the avatars from `maypop.members()`, with initials when one is null. Never invent profile photos.
+- When you seed demo content, write it with `maypop.kv.seed`, never with `set` after an empty read, mark it as sample data and give the app's owner a "Clear sample data" control. The author's `maypop.user.role` is `"admin"`; hide the control from everyone else and limit the deletes in the data policy.
+- When an SDK call fails, say in plain words what really failed and offer a retry; log the raw error to the console. Never blame an invented platform limit, and never work around a failed `maypop.drive` upload by storing base64 photos in `maypop.kv`.
+- When someone declines or ignores a suggestion to sell, upgrade or add an extra, drop it. Raise it again only if they ask.
+- Games fill the viewport edge to edge (`100vw × 100dvh`, `overflow: hidden`) with no page header, card, sidebar or scrolling page around the canvas. Float the start prompt, score, mute and restart over the live scene. A soundtrack loops without a gap from the first interaction, through deaths and restarts.
 - The app has one shared data space wherever it is opened. Per-person records require keys and policies scoped to the app-specific `maypop.user.id`.
 - Await `maypop.ready()` before using the SDK. Treat identities as app-scoped and pseudonymous.
 - Gate mutation UI on live permissions or mode. Server enforcement remains authoritative.
