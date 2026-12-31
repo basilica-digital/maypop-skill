@@ -152,12 +152,123 @@ export default function handle() {
 
 - Each `key` (1-128 letters, digits and `_-/.:`) holds one live card. Posting
   it again replaces that card's `title` (required, at most 120 characters),
-  `body` (at most 1,000) and `path` in place and returns `replaced: true`; a
-  field you leave out is cleared.
+  `body` (at most 1,000), `path`, `blocks` and `buttons` in place and returns
+  `replaced: true`; a field you leave out is cleared.
 - `feed.remove(key)` returns `{ removed }`. Posting a removed key makes a new
   card.
-- Cards take only `key`, `title`, `body` and `path`; any other field is
-  refused.
+- Cards take only `key`, `title`, `body`, `path`, `blocks` and `buttons`; any
+  other field is refused.
+
+### Stats
+
+Put 1-4 numbers in large type between the body and the buttons when the numbers
+are the news, such as a score or a final result:
+
+```ts
+feed.post({
+  key: "record/5k",
+  title: "New club record",
+  path: "/records/5k",
+  blocks: [{
+    type: "stats",
+    items: [{ label: "Points", value: 412 }, { label: "Time", value: "3:42" }],
+  }],
+});
+```
+
+- Send a number as a number, never formatted text: Home writes it for each
+  reader's language, with at most 3 decimals. Use text of at most 16 characters
+  for a time or a value with its unit; Home shows it as sent.
+- `label` is at most 40 characters. Labels and text values are one line.
+- `stats` is the only block `type`, and a card has at most 6 blocks. Older app
+  versions leave out blocks they don't know, so the title must make sense alone.
+
+### Buttons
+
+Offer buttons for a quick choice someone can make without opening the app, such
+as a poll vote or a like; anything longer opens the app through `path`. A press
+on Home runs one of the app's functions as the person who pressed. A lunch poll,
+posted when an admin calls `open-poll` from a control in the app:
+
+```toml
+[functions.open-poll]
+source = "functions/open-poll.ts"
+access = "admin"
+feed = true
+elevated = true
+
+[functions.vote]
+source = "functions/vote.ts"
+access = "signed_in"
+elevated = true
+input_schema = { type = "object", required = ["pollId", "option", "on"], properties = { pollId = { type = "string" }, option = { type = "string" }, on = { type = "boolean" } } }
+```
+
+```ts
+// functions/open-poll.ts
+import { accept, feed, kv } from "@basilica-digital/maypop-sdk/functions";
+
+export default function openPoll() {
+  const pollId = "friday-lunch";
+  const options = [{ id: "tacos", label: "Tacos" }, { id: "ramen", label: "Ramen" }];
+  kv.set(`polls/${pollId}`, { options });
+  return accept(feed.post({
+    key: `poll/${pollId}`,
+    title: "Where should we eat on Friday?",
+    path: `/polls/${pollId}`,
+    buttons: options.map(({ id, label }) => ({
+      id, label, run: "vote",
+      input: { pollId, option: id, on: true },
+      undo: { pollId, option: id, on: false },
+      tally: `votes/${pollId}`,
+    })),
+  }));
+}
+```
+
+```ts
+// functions/vote.ts
+import { accept, caller, kv, reject } from "@basilica-digital/maypop-sdk/functions";
+
+export default function vote({ pollId, option, on }: { pollId: string; option: string; on: boolean }) {
+  const { userId } = caller();
+  if (!userId) return reject("Sign in to vote.");
+  const poll = kv.get<{ options: { id: string }[] }>(`polls/${pollId}`);
+  if (!poll?.options.some(({ id }) => id === option)) return reject("This poll has closed.");
+  const key = `votes/${pollId}/${userId}`;
+  if (on) kv.set(key, option);
+  else if (kv.get(key) === option) kv.delete(key);
+  return accept();
+}
+```
+
+A like is one button with `id: "like"`, its own `tally` such as
+`likes/<photoId>`, and `on` in `input` and `undo` as above. Its function runs
+`kv.set(key, "like")` when `on` is true and `kv.delete(key)` when it is false,
+after rejecting a `photoId` the app doesn't have, as `vote` does for a poll.
+
+- `tally` is a KV prefix. Each person has one record at `<tally>/<userId>` whose
+  value is the `id` of the button they chose. Home counts the records, so never
+  store a total or pass a count, and keep nothing else under the prefix. Give
+  each new poll its own id, or it opens with the old votes.
+- Only `elevated` functions may write those records; without a policy, any writer
+  can add votes from the browser. In an `advanced`
+  [`.maypop/kv-policy.json`](sdk-and-publishing.md#selling), allow at most `read`
+  and `sync` on every tally prefix (`votes/**`, `likes/**`) and on `polls/**`.
+  Any matching rule allows a write, so never make `**` writable. List every other
+  key the app uses, because unlisted keys are denied.
+- The function that posts a card with a `tally` needs `elevated = true`. The one
+  a button runs has `access` `"signed_in"` or `"any"`, no `roles`, checks its
+  input and can't use AI. Its `reject` reason is shown on the card, so write it
+  for the person who pressed.
+- One press can run the function twice, so set or delete the record as the input
+  says and never flip it. For a poll's undo, check that the saved option matches
+  before deleting. Without `undo`, pressing your current choice does nothing.
+- A tally can't enforce limited places such as "first 10 to join".
+- At most 6 buttons and 2 tallies a card, and 40 characters a label.
+- `/_maypop/feed` on the dev server shows posted cards but can't press buttons.
+  Test with `maypop functions invoke vote --local` and the button's `input`, then
+  its `undo`.
 
 ## Call it from the browser
 
@@ -202,7 +313,7 @@ port to `--local`. To test as a signed-in visitor of a public app, set
 `"viewer": { "session": "guest", "role": "writer" }` in `.maypop/local/dev.json`
 and restart the dev server. Test a rejection and an acceptance, then reload the
 app and check the saved data. `/_maypop/notifications` on the dev server shows captured
-notifications and topic subscriptions, and `/_maypop/feed` shows posted cards.
+notifications and topic subscriptions.
 
 Building `.ts`, `.js` and `.mjs` needs `esbuild`; local `.wasm` components need
 Node and `@bytecodealliance/jco-transpile`. Install them in the project or point

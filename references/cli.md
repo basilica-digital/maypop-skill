@@ -118,18 +118,32 @@ maypop ai image \
   --size 2048x1536
 ```
 
-Use `--tier quality` only when the asset benefits from it. Image output must be
-`.png`. `--size` accepts the current API's resolution presets or an explicit
+Choose `--tier` by the image's role: `lite` (the default, about 2 credits) for
+most app art, `smart` (about 7) for a key image, and `pro` (about 10) for a hero
+image or detailed text. `smart` images come out at 1K and `pro` at 2K; `3K` and
+`4K` need `lite`. Image output must be `.png`. `--size` accepts the current API's resolution presets or an explicit
 `WIDTHxHEIGHT`; use `maypop ai image --help` and let the API validate changing
 provider limits.
 
 Generate MP3 or WAV audio:
 
 ```sh
-maypop ai audio \
-  --prompt "A gentle 12-second marimba loop with soft room ambience" \
-  --output Audio/theme.mp3
+maypop ai audio --kind sfx --duration 2 \
+  --prompt "Warm two-note completion chime" \
+  --output Audio/done.mp3
 ```
+
+`--kind` (or `--type`) picks what to make, and what it costs:
+
+- `sfx`: chimes, foley, real sound effects and short loops, about 1 credit.
+  `--duration` takes 0.5–30 seconds, and `--loop` makes an `.mp3` that loops
+  smoothly.
+- `music`: a full background track as `.mp3`, 20 credits. Never use it for a
+  short sound.
+- `speech` (the default): a voice, 1 credit per second.
+
+Write UI clicks, ticks and simple beeps with the Web Audio API instead: they
+cost 0 credits.
 
 The output extension chooses the format. An explicit `--format mp3|wav` must
 match it.
@@ -353,13 +367,21 @@ maypop publish --changelog "Add shared collections"
 
 Publication operates on the exact committed Git `HEAD`. It:
 
-1. Verifies the repository is connected to the expected Maypop app and finds the remote whose URL is `/git/apps/{appId}`. The remote can have any name, so `origin` can stay elsewhere. If a remote is still the older per-user URL, that remote is moved to `/git/apps/{appId}` before the clean-tree check, build, and push. There is no flag to keep the old URL. A later failure leaves that remote on the app repository; do not point it back at the per-user URL and do not `git push --force`. `maypop migrate` does that move and push without publishing a version.
-2. Refuses a dirty worktree; commit or stash first.
-3. Builds using `[build]`.
-4. Refuses a build that modifies tracked files.
-5. Pushes `HEAD` to that remote's `main` branch as a normal Git pack. It does not set the branch's upstream, and it does not push to a remote that points somewhere else.
-6. Uploads and validates the static build output.
-7. Records the source commit and bundle as the next immutable app version.
+1. Refuses an invalid `.maypop/kv-policy.json` or `.maypop/drive-policy.json`, before it builds, pushes or uploads anything.
+2. Verifies the repository is connected to the expected Maypop app and finds the remote whose URL is `/git/apps/{appId}`. The remote can have any name, so `origin` can stay elsewhere. If a remote is still the older per-user URL, that remote is moved to `/git/apps/{appId}` before the clean-tree check, build, and push. There is no flag to keep the old URL. A later failure leaves that remote on the app repository; do not point it back at the per-user URL and do not `git push --force`. `maypop migrate` does that move and push without publishing a version.
+3. Refuses a dirty worktree; commit or stash first.
+4. Builds using `[build]`.
+5. Refuses a build that modifies tracked files.
+6. Pushes `HEAD` to that remote's `main` branch as a normal Git pack. It does not set the branch's upstream, and it does not push to a remote that points somewhere else.
+7. Uploads and validates the static build output.
+8. Records the source commit and bundle as the next immutable app version.
+
+Check both policy files without publishing. This works offline and signed out, reads the working files even when they are not committed, and exits with an error that names each invalid file and the reason:
+
+```sh
+maypop policy check
+maypop policy check --json
+```
 
 Do not commit, stash, change remotes, or publish merely to get past a failed precondition without the user's approval. Fix the underlying build or configuration, then retry. Publishing sends the content rating; applying the other `[app]` metadata remains a separate operation.
 

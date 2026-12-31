@@ -5,6 +5,20 @@ All notable changes to the Maypop agent skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## 1.16.0 - 2026-12-31
+
+### Added
+
+- The skill covers `maypop policy check`, which validates `.maypop/kv-policy.json` and `.maypop/drive-policy.json` without publishing.
+
+### Changed
+
+- The skill explains when to use the `lite`, `smart` and `pro` image tiers with `maypop ai image`.
+- The skill shows the smallest valid `.maypop/kv-policy.json` and lists the access modes you can choose.
+- The skill explains how to prompt for music and repeat it without a mid-phrase cut or a gap.
+- The skill explains when to call `maypop.share()` without a `path` to share the app's main screen.
+- The skill explains when to use Web Audio, a sound effect or music, and what each costs.
+
 ## 1.15.0 - 2026-12-28
 
 ### Added

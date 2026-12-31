@@ -63,7 +63,20 @@ Whenever people can return, compare, collaborate or invite friends, build on the
 Unless the request is explicitly solo, private or static (a calculator, a one-off utility), give a new app both:
 
 - **A daily or recurring return loop** that fits the activity: a UTC daily seed, challenge or prompt, a streak, or a shared board or leaderboard in `maypop.kv`.
-- **Contextual in-app sharing and friend invites** at peak moments: a scorecard, a win screen, a finished creation, an invite button for a room or board. Put the moment in the link path with `maypop.share({ path })` or `maypop.link.to(path)`, and open straight on it from `maypop.launchPath`.
+- **Contextual in-app sharing and friend invites** at peak moments: a scorecard, a win screen, a finished creation, an invite button for a room or board. Put the moment in the link path with `maypop.share({ path })` or `maypop.link.to(path)`, and open straight on it from `maypop.launchPath`. Omit `path` only when the main screen is the right destination, such as "Invite friends to play".
+
+A complete `.maypop/kv-policy.json` can be this small:
+
+```json
+{ "schemaVersion": 1, "mode": "shared_app_data" }
+```
+
+Choose the `mode` that gives the access the app needs. Any other top-level field, such as `version`, makes publishing fail. Run `maypop policy check` after every change to a policy file.
+
+- `shared_app_data`: everyone with access reads everything; writers and above change anything.
+- `owner_private`: each person reads and writes only `private/{memberId}/**`.
+- `everyone_reads_admins_write`: everyone reads; only editors and admins write.
+- `advanced`: your own `rules`, shown in [SDK and publishing](references/sdk-and-publishing.md). The other modes must not declare `rules`.
 
 ## Write useful listing metadata
 
@@ -83,7 +96,7 @@ Save generated art inside the app repository, set `[app].thumbnail` in `maypop.t
 
 ## Give the app a favicon
 
-When creating an app, draw an app-specific SVG favicon at `public/favicon.svg` and link it from `index.html` with `<link rel="icon" type="image/svg+xml" href="/favicon.svg" />`, replacing any placeholder icon. Design it to read at 16x16 and 32x32: one bold shape or glyph in the app's palette on a solid rounded square, with no fine detail and no text beyond a single letter. An app without its own favicon shows the Maypop mark.
+When creating an app, draw an app-specific SVG favicon at `public/favicon.svg` and link it from `index.html` with `<link rel="icon" type="image/svg+xml" href="/favicon.svg" />`, replacing any placeholder icon. Design it to read at 16x16 and 32x32: one bold shape or glyph in the app's palette on a solid rounded square, with no fine detail and no text beyond a single letter. An app without its own favicon shows the Maypop mark. Do not generate PNG favicons, Apple touch icons, or PWA icon sets such as `public/apple-touch-icon.png` or `public/icon-192.png`. Maypop provides the install manifest and home-screen icons from the app's thumbnail.
 
 ## Assess an existing application
 
@@ -118,13 +131,13 @@ For a framework project, report:
 - The app owns its identity, data, files, versions, sessions, and release state. A group is an audience, not an owner or a separate deployment.
 - Maypop owns account authentication. Do not add an app-level login, signup, password, or social-auth flow by default; use the SDK's host sign-in path when an anonymous visitor needs an account.
 - Maypop's shell already presents global app identity, authoring, sharing, navigation, and account controls. Product apps should avoid duplicating that chrome, including a generic "share this app" button, while still using headings and app-specific actions when they help the content. Contextual share and invite actions are app-specific and belong in the app: challenging a friend on a score or seed, inviting people to a room or group, or sharing a specific creation, built with `maypop.share({ path })` or `maypop.link.to(path)` and routed from `maypop.launchPath`.
-- Apps may be served under a subpath such as `/__app/<id>/`. Reference local images and media with a Vite import (`import art from "./assets/art.png"`) or a relative `./art.png` path, never a leading-slash `/art.png`; `/_shelf/` paths are the exception.
+- Apps may be served under a subpath such as `/__app/<id>/`. Store raster images, audio, video, and 3D models on the app shelf and reference them as `/_shelf/<name>` instead of saving them in `src/assets/` or `public/` (when the shelf is unavailable, use a Vite import or relative path). Reference local SVG, fonts, and other repository assets with a Vite import (`import mark from "./assets/mark.svg"`) or a relative `./mark.svg` path, never a leading-slash `/mark.svg`; `/_shelf/` paths are the exception.
 - Generate a distinct, purpose-built image for each distinct card, slot or subject. Never reuse one generated image across unrelated cards.
 - Show people with their real identity: `maypop.user.avatarUrl` and the avatars from `maypop.members()`, with initials when one is null. Never invent profile photos.
 - When you seed demo content, write it with `maypop.kv.seed`, never with `set` after an empty read, mark it as sample data and give the app's owner a "Clear sample data" control. The author's `maypop.user.role` is `"admin"`; hide the control from everyone else and limit the deletes in the data policy.
 - When an SDK call fails, say in plain words what really failed and offer a retry; log the raw error to the console. Never blame an invented platform limit, and never work around a failed `maypop.drive` upload by storing base64 photos in `maypop.kv`.
 - When someone declines or ignores a suggestion to sell, upgrade or add an extra, drop it. Raise it again only if they ask.
-- Games fill the viewport edge to edge (`100vw × 100dvh`, `overflow: hidden`) with no page header, card, sidebar or scrolling page around the canvas. Float the start prompt, score, mute and restart over the live scene. A soundtrack loops without a gap from the first interaction, through deaths and restarts.
+- Games fill the viewport edge to edge (`100vw × 100dvh`, `overflow: hidden`) with no page header, card, sidebar or scrolling page around the canvas. Float the start prompt, score, mute and restart over the live scene. A soundtrack keeps going from the first interaction, through deaths and restarts, with no mid-phrase cut.
 - The app has one shared data space wherever it is opened. Per-person records require keys and policies scoped to the app-specific `maypop.user.id`.
 - Await `maypop.ready()` before using the SDK. Treat identities as app-scoped and pseudonymous.
 - Gate mutation UI on live permissions or mode. Server enforcement remains authoritative.

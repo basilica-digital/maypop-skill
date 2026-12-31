@@ -45,6 +45,14 @@ utilities focused. A calculator needs no streak, badge row or invite prompt.
 
 ## Sound that responds to play
 
+Pick the cheapest sound that fits:
+
+- **UI clicks, ticks, simple beeps and tones:** the Web Audio API (0 credits)
+- **Chimes, foley, real sound effects and short loops:** `--kind sfx` (about 1 credit)
+- **Full background music tracks:** `--kind music` (20 credits)
+
+Never use `music` for a short sound. If `sfx` fails, fall back to Web Audio.
+
 Use the Web Audio API for immediate UI clicks, synth hits and notes that
 change pitch with play. Resume the audio context from a user gesture and give
 people a mute control. Keep the app usable without sound.
@@ -52,14 +60,20 @@ people a mute control. Keep the app usable without sound.
 Generate rich audio once during the build and ship the files:
 
 ```sh
-maypop ai audio --prompt "Single wooden tile drop" --output public/audio/drop.mp3
-maypop ai audio --prompt "Quiet looping forest ambience" --output public/audio/forest.mp3
+maypop ai audio --kind sfx --duration 1 --prompt "Single wooden tile drop" --output public/audio/drop.mp3
+maypop ai audio --kind sfx --duration 10 --loop --prompt "Quiet forest ambience" --output public/audio/forest.mp3
 ```
 
 Play them from a relative path such as `./audio/drop.mp3`, never `/audio/drop.mp3`.
 In Studio, use `maypop-media audio --kind music` or `--kind sfx`. It can save to
-the app shelf instead, and the page then uses `/_shelf/<name>`. Preload short effects and check the loop boundary.
+the app shelf instead, and the page then uses `/_shelf/<name>`. Preload short effects.
 
-A game soundtrack starts on the first interaction and loops for the whole
-session, with a mute toggle in the HUD. In other apps, keep long music off until
+Do not ask for music of a set length: it can stop mid-phrase. Ask for a seamless
+instrumental loop, or for a full track with a clean ending. Looping the raw file
+leaves a jump or a gap, so decode a loop with Web Audio, trim the silence and
+crossfade 1.5–2 seconds of its tail into its head. Let a full track end, pause
+briefly, then start it again.
+
+A game soundtrack starts on the first interaction and keeps going for the
+whole session, with a mute toggle in the HUD. In other apps, keep long music off until
 someone asks for it.
