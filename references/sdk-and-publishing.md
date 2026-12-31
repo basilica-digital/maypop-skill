@@ -4,7 +4,7 @@ Use this reference for architecture, implementation planning, compatibility asse
 
 ## SDK lifecycle
 
-This reference targets Maypop SDK v1.4. The browser SDK is published as `@basilica-digital/maypop-sdk` and is also available as a hosted script served from the Maypop API host, not from the app's own origin: `<script src="https://api.app.maypop.ai/sdk/v1.js"></script>`. A relative `/sdk/v1.js` returns 404. Both forms expose the same `maypop` object. The host does not inject it: `window.maypop` exists only after the app imports the package or loads the script, so an app that uses any SDK feature, deep links included, installs it first. Never read a `window.maypop` the app did not load.
+This reference follows the current Maypop SDK. The browser SDK is published as `@basilica-digital/maypop-sdk` and is also available as a hosted script served from the Maypop API host, not from the app's own origin: `<script src="https://api.app.maypop.ai/sdk/v1.js"></script>`. A relative `/sdk/v1.js` returns 404. Both forms expose the same `maypop` object. The host does not inject it: `window.maypop` exists only after the app imports the package or loads the script, so an app that uses any SDK feature, deep links included, installs it first. Never read a `window.maypop` the app did not load.
 
 Always wait for the host handshake:
 
@@ -16,13 +16,18 @@ Only then read identity, mode, permissions, theme, or other capabilities. The se
 
 This differs from the local framework host described below. Studio preview is attached to real Maypop services; the default sandbox uses development-only identity, audience, KV, Drive, MCP, sharing, and notification behavior on the developer's machine. Hybrid and connected modes can opt into authenticated services.
 
-Exact types and signatures are defined by the current SDK declarations. Before implementing a capability, confirm that a package-based app uses v1.4, then inspect its installed `@basilica-digital/maypop-sdk` types, a locally provided SDK source, or the host's `/sdk/v1.d.ts`. Do not guess.
+Exact types and signatures are defined by the current SDK declarations. Before implementing a capability, inspect a package-based app's installed `@basilica-digital/maypop-sdk` types, a locally provided SDK source, or the host's `/sdk/v1.d.ts`. Do not guess.
 
 ## Capability map
 
 | Surface | Purpose | Important semantics |
 | --- | --- | --- |
 | `maypop.user`, `maypop.mode`, `maypop.permissions`, `maypop.standalone` | Viewer identity, access, and standalone detection | Identity is pseudonymous and app-scoped; permissions can change at runtime; `signOut()` is standalone-scoped |
+| `maypop.app` | Which app this is (`app.id`) | `null` until `ready()`; the id is the app's own, never a group's |
+| `maypop.on(event, handler)` | Changes after load: `sessionchange`, `modechange`, `revoked`, `themechange`, `languagechange`, `ownedchange`, `writerefused` | Returns an unsubscribe function; re-read the matching property in the handler. `writerefused` instead receives the refused `key`, `value` and `reason` |
+| `maypop.theme` | Maypop's `"light"` or `"dark"` theme | Already mirrored to `<html data-theme>` and `color-scheme`, so style with CSS; read it, with `themechange`, only for canvas and charts. `<html data-maypop-theme="manual">` keeps an app's own fixed theme |
+| `maypop.setAmbientColor([r, g, b])` | The color Maypop glows behind the app | Only canvas-drawn apps need it, since Maypop reads the color of other apps itself; channels are 0–255 and `null` hands the choice back |
+| `maypop.preview` | `true` only in a live thumbnail on a Maypop discovery card | There is no session there: `user` is `null`, KV reads are empty and other calls reject, so render a good-looking empty state. Not the Studio preview, and not `maypop.session.isPreview` |
 | `maypop.kv` | JSON-serializable persistent records | One shared store per app; subscribe for rendered/live state |
 | `maypop.drive` | Durable app files | Store file identity or content id, not temporary signed or object URLs |
 | `maypop.ai` | Decisions (`decide`), chat and streaming, image, video, audio, and transcription calls | Uses platform access; capability and limits belong to the viewer/session |
@@ -175,7 +180,7 @@ if (catalog.status === "available") {
   - `cancelled`: leave the offer as it was; never call `purchase()` again on your own.
   - `pending`: the viewer may already have paid. Say the payment is processing, hide the offer, and wait for `"ownedchange"`. Never retry or offer the product again.
   - `unavailable`: show no paywall or a short note. `reason` `platform` is the iOS or Android app: say buying is not available here and never link or point to another place to buy. `error` may work later.
-- Plan tiers: when the author groups monthly products as tiers of one plan (such as Plus and Pro), offer every tier and call `purchase()` with the one the viewer picks, even while they hold another; Maypop upgrades or downgrades their one subscription. A higher tier owns every lower tier's SKU, so gate each feature on the lowest tier that includes it.
+- Plan tiers: when the author groups monthly products as tiers of one plan (such as Basic and Premium), offer every tier and call `purchase()` with the one the viewer picks, even while they hold another; Maypop upgrades or downgrades their one subscription. A higher tier owns every lower tier's SKU, so gate each feature on the lowest tier that includes it.
 - Purchases work only in the published app on the web. Studio's preview and the local framework host answer `unavailable`. Local `strictStorage` accepts entitlement rules, but local viewers hold no SKUs. Verify buyer access in the published web app.
 
 ## Choosing an AI call
@@ -194,7 +199,7 @@ Tune each probability threshold to the cost of that mistake rather than 0.5: act
 
 The `@basilica-digital/maypop-sdk` package includes local host integrations for Vite, Rsbuild, and Next.js. They let an app use the normal SDK handshake and exercise identity, members, KV, Drive, agents, multiplayer, MCP, sharing, and notification inspection through the framework's ordinary development server. CLI authentication, `maypop init`, and deployment are not required for the default local loop.
 
-Inspect the project's manifest and lockfile first. If the SDK is absent or older than v1.4, install or update it with the project's existing package manager so the manifest and lockfile stay in sync. Keep it as an application dependency when browser code imports it. For example, to get the current v1.4 release or a later compatible one:
+Inspect the project's manifest and lockfile first. If the SDK is absent, or its installed declarations lack something the app needs, install or update it with the project's existing package manager so the manifest and lockfile stay in sync. Keep it as an application dependency when browser code imports it. For example, this installs the newest compatible release:
 
 ```sh
 pnpm add @basilica-digital/maypop-sdk@^1.4.0

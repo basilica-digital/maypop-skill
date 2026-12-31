@@ -29,9 +29,21 @@ command -v maypop
 maypop --version
 ```
 
-Follow the install steps in the [CLI README](https://github.com/basilica-digital/maypop-cli#install): it lists the platforms each release ships a prebuilt archive for, and the archive must be verified against its `.sha256` file before extracting. Do not claim support for a platform it does not list.
+If it is missing, use Maypop's install script. On macOS and Linux (x86-64 and Arm64):
 
-Installing or replacing an executable changes the user's machine. Explain the chosen destination and obtain authorization before downloading files or moving a binary, especially when the destination needs elevated privileges. Do not disable platform security checks or invent an installer, npm package, Homebrew formula, or Windows package that the project does not publish.
+```sh
+curl -fsSL https://maypop.ai/install.sh | sh
+```
+
+On Windows x86-64, in PowerShell:
+
+```powershell
+irm https://maypop.ai/install.ps1 | iex
+```
+
+The script verifies the release's SHA-256 checksum and installs for the current user only: `~/.local/bin` on macOS and Linux, `%LOCALAPPDATA%\Programs\maypop` on Windows. It never uses `sudo`. On macOS and Linux it prints the line to add when that folder is not on `PATH`; until then, call the binary by its full path. `MAYPOP_INSTALL_DIR` changes the folder, and running the script again updates the CLI.
+
+Installing or replacing an executable changes the user's machine. Explain the destination and obtain authorization before running the script. If the script reports no build for this system, or the user prefers a manual download, follow the [CLI README](https://github.com/basilica-digital/maypop-cli#install). Do not disable platform security checks or invent an npm package, Homebrew formula, or Windows package that the project does not publish.
 
 Installation does not authenticate the CLI, but the machine may already have a valid saved profile. After installation, run `maypop status`; continue with `maypop auth` only when the selected profile is not authenticated.
 
@@ -76,7 +88,7 @@ maypop status
 
 `status` is read-only. It reports backend connectivity, the selected profile, and whether that profile has a valid authenticated account. If it reports `Authenticated: yes`, keep using that session and do not run `maypop auth` again.
 
-`Authenticated: no` gives the reason in parentheses. A new sign-in helps only when the reason is `token expired or revoked`, or when there is no reason because the profile has no saved sign-in. For each other reason, such as a missing Pro plan, new terms to accept, or a server that does not answer, tell the user the reason and do not run `maypop auth`.
+`Authenticated: no` gives the reason in parentheses. A new sign-in helps only when the reason is `token expired or revoked`, or when there is no reason because the profile has no saved sign-in. For each other reason, such as new terms to accept or a server that does not answer, tell the user the reason and do not run `maypop auth`.
 
 When a new sign-in helps, obtain authorization from the user and run:
 
@@ -243,7 +255,7 @@ Available initial visibility values are `private`, `unlisted`, and `public`; the
 1. Initializes a Git repository when necessary.
 2. Creates an unpublished app identity on Maypop.
 3. Records the app id and API URL in repository-local Git configuration.
-4. Adds a `maypop` remote at `/git/apps/{appId}` on the API host, and a repository-local `maypop git-credential` helper for that URL. It leaves `origin` alone.
+4. Adds a `maypop` remote at `/git/apps/{appId}` on the API host, and a repository-local Git credential helper for that URL. It leaves `origin` alone.
 5. Creates or validates `maypop.toml` and detects the framework adapter.
 
 It refuses to continue if the repository is already attached to a Maypop app or already has a `maypop` remote. It does not change `origin`. Never delete or overwrite an existing remote to make room for it.
@@ -382,6 +394,16 @@ Check both policy files without publishing. This works offline and signed out, r
 maypop policy check
 maypop policy check --json
 ```
+
+The CLI works on every plan, within the app owner's limits. Daily limits reset at 00:00 UTC:
+
+| Plan | Active apps | New apps a day | CLI publishes a day |
+| --- | --- | --- | --- |
+| Free | 15 | 3 | 25 |
+| Explorer | 200 | 30 | 300 |
+| Pro | no limit | safety limit only | safety limit only |
+
+Test on the local host instead of publishing every small change. Never create a second app to get around a limit; when a command is refused, tell the user the message it prints. Every public or unlisted app gets an automatic web address; choosing its name needs Explorer or Pro. Apps published with the CLI show a `Hosted on Maypop` badge at that address.
 
 Do not commit, stash, change remotes, or publish merely to get past a failed precondition without the user's approval. Fix the underlying build or configuration, then retry. Publishing sends the content rating; applying the other `[app]` metadata remains a separate operation.
 

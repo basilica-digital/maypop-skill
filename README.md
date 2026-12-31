@@ -16,13 +16,13 @@ The skill gives an AI coding harness the platform model it needs to answer a dec
 - Static bundle and sandboxed iframe constraints.
 - Identity, permissions, KV, Drive, AI, agents, members, multiplayer, MCP, sharing, and notifications.
 - Integration availability checks and user-facing recovery guidance.
-- Maypop SDK v1.4, including local Vite, Rsbuild, and Next.js sandbox setup for testing identity, KV, and Drive without deploying.
+- The Maypop SDK, including local Vite, Rsbuild, and Next.js sandbox setup for testing identity, KV, and Drive without deploying.
 - Importing other apps as local source references and using Studio reference attachments.
 - App-owned data, audiences, versions, iterations, and remixes.
 - Compatibility assessment for existing applications.
 - Migration of common backend responsibilities to Maypop services.
 - `maypop.toml`, static framework builds, and publishing concepts.
-- CLI installation through the CLI README, status-first authentication, `maypop init`, metadata application, publication, and optional profiles.
+- CLI installation, status-first authentication, `maypop init`, metadata application, publication, and optional profiles.
 - Inspecting and changing KV and Drive data in a published app with `maypop data`.
 - Authenticated image, audio, and video generation through `maypop ai` when a harness has no native media tools.
 - The boundary between Maypop-native capabilities and a separately hosted backend.
@@ -43,14 +43,16 @@ npx skills add basilica-digital/maypop-skill \
   --agent codex
 ```
 
-Install the same managed copy for both Codex and Claude Code:
+For Claude Code use `--agent claude-code`, and for Cursor `--agent cursor`.
+Install one managed copy for all three:
 
 ```sh
 npx skills add basilica-digital/maypop-skill \
   --skill maypop-app \
   --global \
   --agent codex \
-  --agent claude-code
+  --agent claude-code \
+  --agent cursor
 ```
 
 Update a global installation later with:
@@ -61,7 +63,7 @@ npx skills update maypop-app --global
 
 Use `npx skills list` to inspect installed skills. In Codex, run `/skills` or
 type `$maypop-app` to verify discovery. In Claude Code, invoke
-`/maypop-app`. Restart the harness if a new or updated skill does not appear.
+`/maypop-app`. In Cursor, type `/maypop-app` in the Agent chat. Restart the harness if a new or updated skill does not appear.
 
 ### Project-scoped installation
 
@@ -77,11 +79,11 @@ npx skills add basilica-digital/maypop-skill \
 ### Pinned manual installation
 
 To pin an exact release without the third-party installer, clone the tag into
-the personal skill directory for the harness. For Codex:
+the personal skill directory for the harness. For Codex and Cursor:
 
 ```sh
 mkdir -p ~/.agents/skills
-git clone --branch v1.16.0 --depth 1 \
+git clone --branch v1.17.0 --depth 1 \
   https://github.com/basilica-digital/maypop-skill.git \
   ~/.agents/skills/maypop-app
 ```
@@ -106,7 +108,7 @@ Invoke `maypop-app` explicitly if the harness supports named skill invocation, o
 - “Update this app's metadata from `maypop.toml` and publish a version.”
 - “See what this published app has saved in KV.”
 
-The skill intentionally avoids harness-specific tools and commands. It targets `@basilica-digital/maypop-sdk` v1.4 and instructs the harness to inspect the installed declarations instead of guessing from a possibly stale summary.
+The skill intentionally avoids harness-specific tools and commands. It targets the current `@basilica-digital/maypop-sdk` and instructs the harness to inspect the installed declarations instead of guessing from a possibly stale summary.
 
 ## Structure
 

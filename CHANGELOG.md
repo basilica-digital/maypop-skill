@@ -5,6 +5,19 @@ All notable changes to the Maypop agent skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## 1.17.0 - 2026-12-31
+
+### Added
+
+- The skill's setup covers Cursor alongside Codex and Claude Code.
+- The skill covers `maypop.app`, `maypop.on`, `maypop.theme`, `maypop.setAmbientColor` and `maypop.preview`.
+- The skill lists each plan's limits on apps and CLI publishes.
+
+### Changed
+
+- The skill no longer says the `maypop` CLI needs a Pro plan; it works on every plan.
+- The skill installs the CLI with Maypop's one-line install script.
+
 ## 1.16.0 - 2026-12-31
 
 ### Added
